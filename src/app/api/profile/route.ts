@@ -1,42 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { blindSpotObservations, sessions } from "@/db/schema";
 import { getUserProfile, saveUserProfile } from "@/lib/settings";
-import { aggregateBlindSpots } from "@/lib/coach/blindspots";
+import { getAtlasStats } from "@/lib/quiz/engine";
 
 export async function GET() {
   try {
     const db = getDb();
     const profile = getUserProfile(db);
-    const recentSessions = db
-      .select({ id: sessions.id })
-      .from(sessions)
-      .orderBy(desc(sessions.startedAt))
-      .limit(5)
-      .all();
-
-    const allObs = db
-      .select()
-      .from(blindSpotObservations)
-      .all()
-      .map((o) => ({
-        ...o,
-        userVerdict:
-          o.userVerdict === "agree" || o.userVerdict === "disagree"
-            ? (o.userVerdict as "agree" | "disagree")
-            : null,
-      }));
-
-    const blindSpots = aggregateBlindSpots(
-      allObs,
-      recentSessions.map((s) => s.id)
-    );
-
+    const atlas = getAtlasStats(db);
     return NextResponse.json({
       profile,
-      blindSpots,
-      totalSessions: db.select({ id: sessions.id }).from(sessions).all().length,
+      summary: atlas.summary,
     });
   } catch (err) {
     return NextResponse.json(
@@ -52,11 +26,15 @@ export async function PUT(request: NextRequest) {
     const db = getDb();
     const updated = saveUserProfile(db, {
       occupation:
-        typeof body?.occupation === "string" ? body.occupation.trim() : undefined,
+        typeof body?.occupation === "string"
+          ? body.occupation.trim()
+          : undefined,
       industry:
         typeof body?.industry === "string" ? body.industry.trim() : undefined,
       familiarDomains: Array.isArray(body?.familiarDomains)
-        ? body.familiarDomains.filter((x: unknown): x is string => typeof x === "string")
+        ? body.familiarDomains.filter(
+            (x: unknown): x is string => typeof x === "string"
+          )
         : undefined,
       notes: typeof body?.notes === "string" ? body.notes.trim() : undefined,
       onboarded:

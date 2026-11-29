@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
@@ -16,100 +16,58 @@ export const userProfile = sqliteTable("user_profile", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-export const phenomena = sqliteTable("phenomena", {
+export const quizQuestions = sqliteTable("quiz_questions", {
   id: text("id").primaryKey(),
-  domain: text("domain").notNull(),
-  title: text("title").notNull(),
-  background: text("background").notNull(),
-  hiddenJson: text("hidden_json").notNull(),
-  verifyHintsJson: text("verify_hints_json").notNull(),
+  discipline: text("discipline").notNull(),
+  concept: text("concept").notNull(),
+  difficulty: text("difficulty").notNull().default("intro"),
+  scenario: text("scenario").notNull(),
+  question: text("question").notNull(),
+  optionsJson: text("options_json").notNull(),
+  correctOption: text("correct_option").notNull(),
+  explanationJson: text("explanation_json").notNull(),
   source: text("source").notNull().default("seed"),
-  usedAt: integer("used_at"),
   createdAt: integer("created_at").notNull(),
 });
 
-export const sessions = sqliteTable("sessions", {
+export const quizSessions = sqliteTable("quiz_sessions", {
   id: text("id").primaryKey(),
-  phenomenonId: text("phenomenon_id")
-    .notNull()
-    .references(() => phenomena.id),
-  stage: integer("stage").notNull().default(2),
+  mode: text("mode").notNull().default("explore"),
+  disciplinesJson: text("disciplines_json").notNull().default("[]"),
+  difficulty: text("difficulty").notNull().default("mixed"),
+  totalQuestions: integer("total_questions").notNull(),
+  currentIndex: integer("current_index").notNull().default(0),
+  answeredCount: integer("answered_count").notNull().default(0),
+  correctCount: integer("correct_count").notNull().default(0),
   status: text("status").notNull().default("active"),
-  stageReady: integer("stage_ready").notNull().default(0),
-  stageReadyReason: text("stage_ready_reason").notNull().default(""),
-  unverifiedAssumptionsJson: text("unverified_assumptions_json")
-    .notNull()
-    .default("[]"),
-  skippedStagesJson: text("skipped_stages_json").notNull().default("[]"),
   startedAt: integer("started_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
   completedAt: integer("completed_at"),
 });
 
-export const messages = sqliteTable("messages", {
+export const quizSessionItems = sqliteTable("quiz_session_items", {
   id: text("id").primaryKey(),
   sessionId: text("session_id")
     .notNull()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  stage: integer("stage").notNull(),
-  role: text("role").notNull(),
-  content: text("content").notNull(),
-  createdAt: integer("created_at").notNull(),
+    .references(() => quizSessions.id, { onDelete: "cascade" }),
+  questionId: text("question_id")
+    .notNull()
+    .references(() => quizQuestions.id, { onDelete: "cascade" }),
+  orderIndex: integer("order_index").notNull(),
+  selectedOption: text("selected_option"),
+  isCorrect: integer("is_correct"),
+  answeredAt: integer("answered_at"),
 });
 
-export const ideas = sqliteTable("ideas", {
-  id: text("id").primaryKey(),
-  sessionId: text("session_id")
-    .notNull()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  title: text("title").notNull(),
-  targetDomain: text("target_domain").notNull(),
-  isSoftwareOrAI: integer("is_software_or_ai").notNull().default(0),
-  mechanismBorrowed: text("mechanism_borrowed").notNull().default(""),
-  createdAt: integer("created_at").notNull(),
-});
-
-export const blindSpotObservations = sqliteTable("blind_spot_observations", {
-  id: text("id").primaryKey(),
-  sessionId: text("session_id")
-    .notNull()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  messageId: text("message_id"),
-  tag: text("tag").notNull(),
-  evidence: text("evidence").notNull(),
-  confidence: real("confidence").notNull().default(0.7),
-  userVerdict: text("user_verdict"),
-  createdAt: integer("created_at").notNull(),
-});
-
-export const evaluations = sqliteTable("evaluations", {
-  id: text("id").primaryKey(),
-  sessionId: text("session_id")
-    .notNull()
-    .unique()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  breadth: integer("breadth").notNull(),
-  abstraction: integer("abstraction").notNull(),
-  connection: integer("connection").notNull(),
-  novelty: integer("novelty").notNull(),
-  needAuthenticity: integer("need_authenticity").notNull(),
-  rationaleJson: text("rationale_json").notNull(),
-  improvementsJson: text("improvements_json").notNull(),
-  createdAt: integer("created_at").notNull(),
-});
-
-export const validationTasks = sqliteTable("validation_tasks", {
-  id: text("id").primaryKey(),
-  sessionId: text("session_id")
-    .notNull()
-    .references(() => sessions.id, { onDelete: "cascade" }),
-  type: text("type").notNull(),
-  title: text("title").notNull(),
-  stepsJson: text("steps_json").notNull(),
-  questionsJson: text("questions_json").notNull().default("[]"),
-  findings: text("findings").notNull().default(""),
-  coachReview: text("coach_review").notNull().default(""),
-  status: text("status").notNull().default("pending"),
-  createdAt: integer("created_at").notNull(),
-  updatedAt: integer("updated_at").notNull(),
+export const conceptNotes = sqliteTable("concept_notes", {
+  questionId: text("question_id")
+    .primaryKey()
+    .references(() => quizQuestions.id, { onDelete: "cascade" }),
+  bookmarked: integer("bookmarked").notNull().default(0),
+  mastered: integer("mastered").notNull().default(0),
+  attempts: integer("attempts").notNull().default(0),
+  correctAttempts: integer("correct_attempts").notNull().default(0),
+  lastSelectedOption: text("last_selected_option"),
+  lastIsCorrect: integer("last_is_correct"),
+  lastAnsweredAt: integer("last_answered_at").notNull(),
 });

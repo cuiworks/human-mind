@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
-  { href: "/", label: "训练台" },
-  { href: "/sessions", label: "历史复盘" },
-  { href: "/growth", label: "成长曲线" },
-  { href: "/profile", label: "盲区档案" },
-  { href: "/tasks", label: "验证任务" },
+  { href: "/", label: "探索台" },
+  { href: "/atlas", label: "学科版图" },
+  { href: "/concepts", label: "概念本" },
+  { href: "/sessions", label: "历史记录" },
+  { href: "/profile", label: "偏好档案" },
   { href: "/settings", label: "模型设置" },
 ];
 
@@ -25,14 +25,14 @@ export function TopNav() {
             <span />
             <span />
           </span>
-          <span>思层 Mind Gym</span>
+          <span>思层 · 跨学科通识</span>
         </Link>
 
         <nav className="nav-links" aria-label="主导航">
           {NAV_ITEMS.map((item) => {
             const isActive =
               item.href === "/"
-                ? pathname === "/" || pathname.startsWith("/train")
+                ? pathname === "/" || pathname.startsWith("/quiz")
                 : pathname.startsWith(item.href);
             return (
               <Link

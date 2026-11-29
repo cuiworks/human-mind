@@ -1,133 +1,216 @@
-export const DOMAINS = [
-  { key: "economics", label: "经济学" },
-  { key: "psychology", label: "心理学" },
-  { key: "sociology", label: "社会学" },
-  { key: "biology", label: "生物学" },
-  { key: "art", label: "艺术" },
-  { key: "history", label: "历史" },
-  { key: "business", label: "商业" },
-  { key: "manufacturing", label: "制造业" },
+export const DISCIPLINES = [
+  { key: "physics", label: "物理学", group: "自然科学", color: "#3a5a8c" },
+  { key: "biology", label: "生物学与演化", group: "生命科学", color: "#3d6b52" },
+  { key: "math_cs", label: "数学与信息论", group: "形式科学", color: "#4c518a" },
+  { key: "neuroscience", label: "脑科学与医学", group: "生命科学", color: "#2f6e78" },
+  { key: "earth_astro", label: "地球与天文学", group: "自然科学", color: "#466882" },
+  { key: "economics", label: "经济学与博弈论", group: "社会科学", color: "#8c5b32" },
+  { key: "psychology", label: "心理学与认知", group: "社会科学", color: "#7d4a6f" },
+  { key: "sociology", label: "社会学与人类学", group: "社会科学", color: "#6b5a42" },
+  { key: "law_politics", label: "法学与政治学", group: "社会科学", color: "#4b5b6b" },
+  { key: "history", label: "历史与文明史", group: "人文学科", color: "#874a38" },
+  { key: "philosophy", label: "哲学与科学哲学", group: "人文学科", color: "#58487a" },
+  { key: "art_aesthetics", label: "艺术史与美学", group: "人文学科", color: "#8f4d57" },
 ] as const;
 
-export type DomainKey = (typeof DOMAINS)[number]["key"];
+export type DisciplineKey = (typeof DISCIPLINES)[number]["key"];
 
-export const DOMAIN_LABELS: Record<DomainKey, string> = Object.fromEntries(
-  DOMAINS.map((d) => [d.key, d.label])
-) as Record<DomainKey, string>;
+export const DISCIPLINE_MAP: Record<
+  DisciplineKey,
+  (typeof DISCIPLINES)[number]
+> = Object.fromEntries(
+  DISCIPLINES.map((d) => [d.key, d])
+) as Record<DisciplineKey, (typeof DISCIPLINES)[number]>;
 
-export function getDomainLabel(key: string): string {
-  return DOMAIN_LABELS[key as DomainKey] ?? key;
+export function getDisciplineInfo(key: string): {
+  key: string;
+  label: string;
+  group: string;
+  color: string;
+} {
+  return (
+    DISCIPLINE_MAP[key as DisciplineKey] ?? {
+      key,
+      label: key,
+      group: "跨学科",
+      color: "#4a6591",
+    }
+  );
 }
 
-export type StageId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-
-export interface HiddenAnswer {
-  mechanism: string;
-  stakeholders: string;
-  humanNeeds: string;
-  opportunities: string;
+export function getDisciplineLabel(key: string): string {
+  return getDisciplineInfo(key).label;
 }
 
-export interface PublicPhenomenon {
+export const DIFFICULTIES = [
+  { key: "intro", label: "入门通识" },
+  { key: "intermediate", label: "进阶机制" },
+  { key: "deep", label: "深度跨界" },
+] as const;
+
+export type DifficultyKey = (typeof DIFFICULTIES)[number]["key"];
+export type DifficultyPreference = "mixed" | DifficultyKey;
+
+export function getDifficultyLabel(key: string): string {
+  if (key === "mixed") return "综合循序";
+  return DIFFICULTIES.find((d) => d.key === key)?.label ?? key;
+}
+
+export const OPTION_KEYS = ["A", "B", "C", "D"] as const;
+export type OptionKey = (typeof OPTION_KEYS)[number];
+
+export interface QuizOption {
+  key: OptionKey;
+  text: string;
+}
+
+export interface QuizExplanation {
+  coreInsight: string;
+  whyCorrect: string;
+  misconceptions: string;
+  crossDisciplineLink: string;
+  furtherReading: string[];
+}
+
+export interface SeedQuestion {
   id: string;
-  domain: string;
-  domainLabel: string;
-  title: string;
-  background: string;
-  verifyHints: string[];
+  discipline: DisciplineKey;
+  concept: string;
+  difficulty: DifficultyKey;
+  scenario: string;
+  question: string;
+  options: QuizOption[];
+  correctOption: OptionKey;
+  explanation: QuizExplanation;
+}
+
+export type QuizMode =
+  | "explore"
+  | "discipline"
+  | "review_wrong"
+  | "review_saved";
+
+export interface QuizItemDTO {
+  id: string;
+  orderIndex: number;
+  questionId: string;
+  discipline: string;
+  disciplineLabel: string;
+  disciplineGroup: string;
+  disciplineColor: string;
+  concept: string;
+  difficulty: DifficultyKey;
+  difficultyLabel: string;
+  scenario: string;
+  question: string;
+  options: QuizOption[];
   source: "seed" | "generated";
+  // Answered state
+  selectedOption: OptionKey | null;
+  isCorrect: boolean | null;
+  answeredAt: number | null;
+  // Strictly omitted (undefined) until selectedOption !== null (server-side anti-spoiler)
+  correctOption?: OptionKey;
+  explanation?: QuizExplanation;
+  // User concept note state
+  bookmarked: boolean;
+  mastered: boolean;
 }
 
-export interface FullPhenomenon extends PublicPhenomenon {
-  hidden: HiddenAnswer;
-}
-
-export const PRESET_BLIND_SPOTS = [
-  { tag: "技术解决主义", description: "习惯把问题导向 AI、App 或软件平台，忽略非技术解法" },
-  { tag: "自我投射", description: "把自己的偏好、体验或习惯当成普遍的用户需求" },
-  { tag: "一阶思维", description: "只看直接、眼前的结果，不推演连锁反应与系统反弹" },
-  { tag: "忽视激励结构", description: "只谈理想状态，不分析谁获益、谁付费、谁受损、谁有动力破坏" },
-  { tag: "精英视角", description: "默认高收入、一二线城市、年轻、高数字素养人群" },
-  { tag: "浅层类比", description: "只借用表层形式或外观，没有抽离并迁移底层运行机制" },
-  { tag: "未经验证假设", description: "把未经实证的猜测当事实，不设计现实观察或访谈去证伪" },
-  { tag: "规模迷思", description: "默认只有能快速规模化或垄断才有价值，忽视小而稳的生态位" },
-  { tag: "确认偏误", description: "只采纳支持既有想法的论据，回避或淡化反例" },
-  { tag: "回避困难", description: "跳过关键挑战阶段，或在追问下答非所问、转移话题" },
-] as const;
-
-export type PresetBlindSpotTag = (typeof PRESET_BLIND_SPOTS)[number]["tag"];
-
-export interface IdeaDTO {
+export interface QuizSessionSummaryDTO {
   id: string;
-  sessionId: string;
-  title: string;
-  targetDomain: string;
-  isSoftwareOrAI: boolean;
-  mechanismBorrowed: string;
-  createdAt: number;
-}
-
-export interface BlindSpotObservationDTO {
-  id: string;
-  sessionId: string;
-  messageId: string | null;
-  tag: string;
-  evidence: string;
-  confidence: number;
-  userVerdict: "agree" | "disagree" | null;
-  createdAt: number;
-}
-
-export interface ActiveBlindSpot {
-  tag: string;
-  description: string;
-  score: number;
-  count: number;
-  recentSessionCount: number;
-  evidences: {
-    id: string;
-    sessionId: string;
-    evidence: string;
-    confidence: number;
-    userVerdict: "agree" | "disagree" | null;
-    createdAt: number;
-  }[];
-}
-
-export interface EvaluationDTO {
-  id: string;
-  sessionId: string;
-  scores: {
-    breadth: number;
-    abstraction: number;
-    connection: number;
-    novelty: number;
-    needAuthenticity: number;
-  };
-  rationale: {
-    breadth: string;
-    abstraction: string;
-    connection: string;
-    novelty: string;
-    needAuthenticity: string;
-  };
-  improvements: string[];
-  createdAt: number;
-}
-
-export interface ValidationTaskDTO {
-  id: string;
-  sessionId: string;
-  sessionTitle?: string;
-  type: "observation" | "interview";
-  title: string;
-  steps: string[];
-  questions: string[];
-  findings: string;
-  coachReview: string;
-  status: "pending" | "completed";
-  createdAt: number;
+  mode: QuizMode;
+  disciplines: string[];
+  difficulty: DifficultyPreference;
+  totalQuestions: number;
+  answeredCount: number;
+  correctCount: number;
+  accuracy: number | null;
+  status: "active" | "completed";
+  startedAt: number;
   updatedAt: number;
+  completedAt: number | null;
+  disciplineLabels: string[];
+  previewConcepts: string[];
+}
+
+export interface QuizSessionDetailDTO {
+  id: string;
+  mode: QuizMode;
+  disciplines: string[];
+  difficulty: DifficultyPreference;
+  totalQuestions: number;
+  currentIndex: number;
+  answeredCount: number;
+  correctCount: number;
+  accuracy: number | null;
+  status: "active" | "completed";
+  startedAt: number;
+  updatedAt: number;
+  completedAt: number | null;
+  items: QuizItemDTO[];
+}
+
+export interface ConceptNoteDTO {
+  questionId: string;
+  discipline: string;
+  disciplineLabel: string;
+  disciplineGroup: string;
+  disciplineColor: string;
+  concept: string;
+  difficulty: DifficultyKey;
+  difficultyLabel: string;
+  scenario: string;
+  question: string;
+  options: QuizOption[];
+  correctOption: OptionKey;
+  explanation: QuizExplanation;
+  source: "seed" | "generated";
+  bookmarked: boolean;
+  mastered: boolean;
+  attempts: number;
+  correctAttempts: number;
+  lastSelectedOption: OptionKey | null;
+  lastIsCorrect: boolean | null;
+  lastAnsweredAt: number;
+}
+
+export interface DisciplineAtlasItem {
+  key: DisciplineKey;
+  label: string;
+  group: string;
+  color: string;
+  totalInBank: number;
+  exploredCount: number;
+  masteredCount: number;
+  attempts: number;
+  correctAttempts: number;
+  accuracy: number | null;
+  isFamiliar: boolean;
+}
+
+export interface AtlasStatsDTO {
+  summary: {
+    totalQuestionsInBank: number;
+    exploredConcepts: number;
+    masteredConcepts: number;
+    bookmarkedConcepts: number;
+    wrongConcepts: number;
+    litDisciplines: number;
+    totalDisciplines: number;
+    completedSessions: number;
+    overallAccuracy: number | null;
+  };
+  disciplines: DisciplineAtlasItem[];
+  recommendedDisciplines: DisciplineAtlasItem[];
+  timeline: {
+    index: number;
+    sessionId: string;
+    dateLabel: string;
+    accuracy: number;
+    correctCount: number;
+    totalQuestions: number;
+  }[];
 }
 
 export interface UserProfileDTO {

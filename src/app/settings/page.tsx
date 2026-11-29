@@ -230,7 +230,7 @@ export default function SettingsPage() {
               onChange={(e) => setMockMode(e.target.checked)}
             />
             <label htmlFor="s-mock" style={{ cursor: "pointer", fontSize: 14 }}>
-              开启离线演示模式（Mock LLM）：不消耗真实 Token，用内置脚本体验完整 8 阶段流程
+              开启离线演示模式（Mock LLM）：不消耗真实 Token，体验 AI 现场出新题与完整探索流程
             </label>
           </div>
 

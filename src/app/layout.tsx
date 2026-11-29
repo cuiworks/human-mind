@@ -3,9 +3,9 @@ import "./globals.css";
 import { TopNav } from "@/components/TopNav";
 
 export const metadata: Metadata = {
-  title: "思层 · 跨领域思维与创造力训练教练",
+  title: "思层 · 跨学科核心知识探索",
   description:
-    "以 8 阶段苏格拉底式引导、隐藏底牌机制与思维盲区档案驱动的个人跨界思维训练系统。",
+    "以反直觉选择题、深度学术解析与跨学科关联，帮你系统拓宽 12 个学科的底层认知版图。",
 };
 
 export default function RootLayout({
