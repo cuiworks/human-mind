@@ -2,32 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import type { SessionDetailDTO } from "@/lib/coach/engine";
-import type { FullPhenomenon } from "@/lib/types";
-import { getStageDef } from "@/lib/coach/stages";
-import { ScoreRadar } from "@/components/ScoreRadar";
-
-const DIMENSION_LABELS: {
-  key: "breadth" | "abstraction" | "connection" | "novelty" | "needAuthenticity";
-  label: string;
-}[] = [
-  { key: "breadth", label: "认知广度" },
-  { key: "abstraction", label: "抽象能力" },
-  { key: "connection", label: "连接能力" },
-  { key: "novelty", label: "创新程度" },
-  { key: "needAuthenticity", label: "需求真实性" },
-];
+import { useParams, useRouter } from "next/navigation";
+import type { QuizSessionDetailDTO } from "@/lib/types";
 
 export default function SessionReviewPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = params.id;
-  const [session, setSession] = useState<SessionDetailDTO | null>(null);
+  const [session, setSession] = useState<QuizSessionDetailDTO | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showTranscript, setShowTranscript] = useState(false);
+  const [launching, setLaunching] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/sessions/${id}`, { cache: "no-store" });
+    const res = await fetch(`/api/quizzes/${id}`, { cache: "no-store" });
     if (res.ok) {
       setSession(await res.json());
     }
@@ -38,22 +25,47 @@ export default function SessionReviewPage() {
     load();
   }, [load]);
 
-  const handleVerdict = async (
-    obsId: string,
-    verdict: "agree" | "disagree" | null
+  const handleToggleNote = async (
+    questionId: string,
+    patch: { bookmarked?: boolean; mastered?: boolean }
   ) => {
-    await fetch(`/api/profile/blindspots/${obsId}`, {
-      method: "PUT",
+    const res = await fetch(`/api/concepts/${questionId}`, {
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ verdict }),
+      body: JSON.stringify(patch),
     });
-    await load();
+    if (res.ok) {
+      await load();
+    }
+  };
+
+  const handleAnotherRound = async () => {
+    if (!session || launching) return;
+    setLaunching(true);
+    try {
+      const res = await fetch("/api/quizzes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: session.mode === "discipline" ? "discipline" : "explore",
+          disciplines: session.disciplines,
+          difficulty: session.difficulty,
+          count: session.totalQuestions,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.id) {
+        router.push(`/quiz/${data.id}`);
+      }
+    } finally {
+      setLaunching(false);
+    }
   };
 
   if (loading) {
     return (
       <div className="page-shell">
-        <p className="muted-text">加载复盘报告…</p>
+        <p className="muted-text">加载本轮知识总结…</p>
       </div>
     );
   }
@@ -61,331 +73,264 @@ export default function SessionReviewPage() {
   if (!session) {
     return (
       <div className="page-shell">
-        <div className="alert-banner">未找到该训练会话。</div>
+        <div className="alert-banner">未找到该探索记录。</div>
       </div>
     );
   }
 
   const isCompleted = session.status === "completed";
-  const hidden =
-    isCompleted && "hidden" in session.phenomenon
-      ? (session.phenomenon as FullPhenomenon).hidden
-      : null;
+  const uniqueDisciplines = Array.from(
+    new Map(
+      session.items.map((i) => [
+        i.discipline,
+        { label: i.disciplineLabel, color: i.disciplineColor },
+      ])
+    ).values()
+  );
 
   return (
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-            <span className="tag">{session.phenomenon.domainLabel}</span>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
             <span className={isCompleted ? "tag tag-confirm" : "tag"}>
-              {isCompleted ? "已完成复盘" : `进行中（第 ${session.stage} 阶段）`}
+              {isCompleted
+                ? "已完成本轮探索"
+                : `进行中（已答 ${session.answeredCount}/${session.totalQuestions}）`}
             </span>
+            {uniqueDisciplines.map((d) => (
+              <span key={d.label} className="tag">
+                <span className="disc-dot" style={{ background: d.color }} />
+                {d.label}
+              </span>
+            ))}
           </div>
-          <h1 className="page-title">{session.phenomenon.title}</h1>
+          <h1 className="page-title">本轮跨学科知识复盘</h1>
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {!isCompleted && (
-            <Link href={`/train/${session.id}`} className="btn btn-primary btn-sm">
-              返回继续训练
+            <Link href={`/quiz/${session.id}`} className="btn btn-primary btn-sm">
+              返回继续做题
             </Link>
           )}
           <a
-            href={`/api/sessions/${session.id}/export`}
+            href={`/api/quizzes/${session.id}/export`}
             className="btn btn-secondary btn-sm"
           >
-            导出 Markdown
+            导出 Markdown 笔记
           </a>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={launching}
+            onClick={handleAnotherRound}
+          >
+            {launching ? "抽题中…" : "再来一轮新探索"}
+          </button>
         </div>
       </div>
 
-      {/* Public Background */}
-      <section className="panel" style={{ marginBottom: 22 }}>
-        <h2 className="section-heading">现象公开背景</h2>
-        <p style={{ margin: 0, maxWidth: "70ch", lineHeight: 1.75 }}>
-          {session.phenomenon.background}
-        </p>
-        {session.phenomenon.verifyHints.length > 0 && (
-          <p className="muted-text" style={{ margin: "10px 0 0" }}>
-            可核实线索：{session.phenomenon.verifyHints.join("；")}
-          </p>
-        )}
-      </section>
-
-      {/* Hidden Answer Card Reveal */}
-      <section className="panel" style={{ marginBottom: 22 }}>
-        <h2 className="section-heading">隐藏底牌揭晓</h2>
-        {hidden ? (
-          <div className="reveal-grid">
-            <div className="reveal-cell">
-              <h4>底层运行机制</h4>
-              <p>{hidden.mechanism}</p>
-            </div>
-            <div className="reveal-cell">
-              <h4>各方利益与激励</h4>
-              <p>{hidden.stakeholders}</p>
-            </div>
-            <div className="reveal-cell">
-              <h4>底层人性需求</h4>
-              <p>{hidden.humanNeeds}</p>
-            </div>
-            <div className="reveal-cell">
-              <h4>跨领域迁移机会</h4>
-              <p>{hidden.opportunities}</p>
-            </div>
+      {/* Summary Metrics */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 14,
+          marginBottom: 24,
+        }}
+      >
+        <div className="panel panel-tight">
+          <div className="muted-text">本轮答对</div>
+          <div style={{ fontSize: 26, fontWeight: 700, marginTop: 4 }}>
+            {session.correctCount} / {session.totalQuestions}
           </div>
-        ) : (
-          <p className="muted-text" style={{ margin: 0 }}>
-            为防剧透，隐藏底牌仅在走完第 8 阶段完成训练后揭晓。
-          </p>
-        )}
-      </section>
-
-      {/* Five-Dimension Evaluation */}
-      {session.evaluation && (
-        <section className="panel" style={{ marginBottom: 22 }}>
-          <h2 className="section-heading">五维能力评估</h2>
-          <div className="two-col" style={{ alignItems: "center" }}>
-            <ScoreRadar scores={session.evaluation.scores} />
-            <div>
-              {DIMENSION_LABELS.map((dim) => (
-                <div key={dim.key} className="score-row">
-                  <strong>{dim.label}</strong>
-                  <span className="score-num">
-                    {session.evaluation!.scores[dim.key]}/10
-                  </span>
-                  <span style={{ fontSize: 14, color: "var(--ink-secondary)" }}>
-                    {session.evaluation!.rationale[dim.key]}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
+        </div>
+        <div className="panel panel-tight">
+          <div className="muted-text">正确率</div>
           <div
             style={{
-              marginTop: 20,
-              paddingTop: 16,
-              borderTop: "1px solid var(--border-hairline)",
+              fontSize: 26,
+              fontWeight: 700,
+              marginTop: 4,
+              color: "var(--accent-deep)",
             }}
           >
-            <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>具体改进建议</h3>
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-              {session.evaluation.improvements.map((imp, i) => (
-                <li key={i}>{imp}</li>
-              ))}
-            </ul>
+            {session.accuracy !== null ? `${session.accuracy}%` : "—"}
           </div>
-        </section>
-      )}
-
-      {/* Ideas & Blind Spots */}
-      <div className="two-col" style={{ marginBottom: 22 }}>
-        <section className="panel">
-          <h2 className="section-heading">
-            本场跨领域构想（{session.ideas.length}）
-          </h2>
-          {session.ideas.length === 0 ? (
-            <p className="muted-text">本场未记录构想。</p>
-          ) : (
-            <ul className="ledger-list">
-              {session.ideas.map((idea) => (
-                <li key={idea.id} className="ledger-item">
-                  <div style={{ fontWeight: 600 }}>{idea.title}</div>
-                  <div className="muted-text" style={{ marginTop: 3 }}>
-                    目标领域：{idea.targetDomain} ·{" "}
-                    {idea.isSoftwareOrAI ? "偏软件/AI" : "非软件/实体"}
-                  </div>
-                  {idea.mechanismBorrowed && (
-                    <div className="muted-text" style={{ marginTop: 2 }}>
-                      迁移机制：{idea.mechanismBorrowed}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="panel">
-          <h2 className="section-heading">
-            本场盲区证据（{session.blindSpots.length}）
-          </h2>
-          {session.blindSpots.length === 0 ? (
-            <p className="muted-text">本场未触发盲区信号。</p>
-          ) : (
-            <ul className="ledger-list">
-              {session.blindSpots.map((bs) => (
-                <li key={bs.id} className="ledger-item blindspot">
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <strong style={{ color: "var(--alert-ink)" }}>{bs.tag}</strong>
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${
-                          bs.userVerdict === "agree"
-                            ? "btn-confirm"
-                            : "btn-secondary"
-                        }`}
-                        onClick={() =>
-                          handleVerdict(
-                            bs.id,
-                            bs.userVerdict === "agree" ? null : "agree"
-                          )
-                        }
-                      >
-                        同意
-                      </button>
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${
-                          bs.userVerdict === "disagree"
-                            ? "btn-alert-outline"
-                            : "btn-secondary"
-                        }`}
-                        onClick={() =>
-                          handleVerdict(
-                            bs.id,
-                            bs.userVerdict === "disagree" ? null : "disagree"
-                          )
-                        }
-                      >
-                        不同意
-                      </button>
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 4, fontSize: 13 }}>
-                    原话证据：“{bs.evidence}”
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        </div>
+        <div className="panel panel-tight">
+          <div className="muted-text">横跨学科数</div>
+          <div style={{ fontSize: 26, fontWeight: 700, marginTop: 4 }}>
+            {uniqueDisciplines.length} 科
+          </div>
+        </div>
+        <div className="panel panel-tight">
+          <div className="muted-text">解锁概念数</div>
+          <div
+            style={{
+              fontSize: 26,
+              fontWeight: 700,
+              marginTop: 4,
+              color: "var(--confirm-ink)",
+            }}
+          >
+            {session.answeredCount} 个
+          </div>
+        </div>
       </div>
 
-      {/* Validation Tasks */}
-      {session.tasks.length > 0 && (
-        <section className="panel" style={{ marginBottom: 22 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 14,
-            }}
-          >
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              生成的现实验证任务
-            </h2>
-            <Link href="/tasks" className="btn btn-secondary btn-sm">
-              前往回填现实发现
-            </Link>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {session.tasks.map((t) => (
+      {/* Concept Cards List */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        {session.items.map((item) => {
+          const answered = item.selectedOption !== null;
+          return (
+            <article
+              key={item.id}
+              className="panel"
+              style={{ borderLeft: `4px solid ${item.disciplineColor}` }}
+            >
               <div
-                key={t.id}
                 style={{
-                  padding: "12px 14px",
-                  background: "var(--bg-paper)",
-                  borderRadius: "var(--radius-sm)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  marginBottom: 10,
                 }}
               >
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <span className="tag" style={{ fontWeight: 600 }}>
+                    第 {item.orderIndex + 1} 题
+                  </span>
                   <span className="tag">
-                    {t.type === "interview" ? "用户访谈" : "现实观察"}
+                    <span
+                      className="disc-dot"
+                      style={{ background: item.disciplineColor }}
+                    />
+                    {item.disciplineLabel}
                   </span>
-                  <span
-                    className={
-                      t.status === "completed" ? "tag tag-confirm" : "tag"
-                    }
-                  >
-                    {t.status === "completed" ? "已回填" : "待执行"}
-                  </span>
-                  <strong>{t.title}</strong>
+                  <span className="tag">{item.difficultyLabel}</span>
+                  {answered ? (
+                    <span
+                      className={
+                        item.isCorrect ? "tag tag-confirm" : "tag tag-alert"
+                      }
+                    >
+                      {item.isCorrect
+                        ? `答对（选 ${item.selectedOption}）`
+                        : `选 ${item.selectedOption} · 正解 ${item.correctOption}`}
+                    </span>
+                  ) : (
+                    <span className="tag">尚未作答</span>
+                  )}
                 </div>
-                <ol style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 14 }}>
-                  {t.steps.map((s, idx) => (
-                    <li key={idx}>{s}</li>
-                  ))}
-                </ol>
-                {t.coachReview && (
-                  <div
-                    style={{
-                      marginTop: 10,
-                      paddingTop: 8,
-                      borderTop: "1px solid var(--border-hairline)",
-                    }}
-                  >
-                    <div className="muted-text">教练对验证结果的点评：</div>
-                    <p className="coach-text" style={{ margin: "4px 0 0", fontSize: 15 }}>
-                      {t.coachReview}
-                    </p>
+
+                {answered && (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        item.bookmarked ? "btn-gold" : "btn-secondary"
+                      }`}
+                      onClick={() =>
+                        handleToggleNote(item.questionId, {
+                          bookmarked: !item.bookmarked,
+                        })
+                      }
+                    >
+                      {item.bookmarked ? "★ 已收藏" : "☆ 收藏"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        item.mastered ? "btn-confirm" : "btn-secondary"
+                      }`}
+                      onClick={() =>
+                        handleToggleNote(item.questionId, {
+                          mastered: !item.mastered,
+                        })
+                      }
+                    >
+                      {item.mastered ? "✓ 已掌握" : "标掌握"}
+                    </button>
                   </div>
                 )}
               </div>
-            ))}
-          </div>
-        </section>
-      )}
 
-      {/* Full Transcript Toggle */}
-      <section className="panel">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <h2 className="section-heading" style={{ margin: 0 }}>
-            完整对话记录（{session.messages.length} 条）
-          </h2>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setShowTranscript((v) => !v)}
-          >
-            {showTranscript ? "收起对话" : "展开完整对话"}
-          </button>
-        </div>
+              <h2
+                style={{
+                  margin: "0 0 8px",
+                  fontFamily: "var(--font-serif)",
+                  fontSize: 20,
+                  fontWeight: 600,
+                }}
+              >
+                {answered ? item.concept : `未解锁题目（${item.disciplineLabel}）`}
+              </h2>
 
-        {showTranscript && (
-          <div className="dialogue-stream" style={{ marginTop: 18, marginBottom: 0 }}>
-            {session.messages.map((m, idx) => {
-              const prev = session.messages[idx - 1];
-              const showDiv = !prev || prev.stage !== m.stage;
-              const def = getStageDef(m.stage);
-              return (
-                <div key={m.id}>
-                  {showDiv && (
-                    <div className="stage-divider">
-                      <span>
-                        第 {def.id} 阶段 · {def.name}
-                      </span>
+              <p
+                style={{
+                  margin: "0 0 8px",
+                  fontSize: 14.5,
+                  color: "var(--ink-secondary)",
+                }}
+              >
+                {item.scenario}
+              </p>
+              <p style={{ margin: "0 0 12px", fontWeight: 600 }}>{item.question}</p>
+
+              {answered && item.explanation ? (
+                <>
+                  <div
+                    className="insight-core-banner"
+                    style={{
+                      borderLeftColor: item.disciplineColor,
+                      marginTop: 0,
+                    }}
+                  >
+                    {item.explanation.coreInsight}
+                  </div>
+
+                  <div className="insight-grid">
+                    <div className="insight-cell">
+                      <h4>
+                        原理解构（正解 {item.correctOption}：
+                        {
+                          item.options.find((o) => o.key === item.correctOption)
+                            ?.text
+                        }
+                        ）
+                      </h4>
+                      <p>{item.explanation.whyCorrect}</p>
+                    </div>
+                    <div className="insight-cell">
+                      <h4>常见直觉误区</h4>
+                      <p>{item.explanation.misconceptions}</p>
+                    </div>
+                  </div>
+
+                  <div className="cross-link-box" style={{ marginBottom: 10 }}>
+                    <h4>跨学科联想</h4>
+                    <p>{item.explanation.crossDisciplineLink}</p>
+                  </div>
+
+                  {item.explanation.furtherReading.length > 0 && (
+                    <div className="muted-text">
+                      延伸阅读：{item.explanation.furtherReading.join("；")}
                     </div>
                   )}
-                  <article className={`turn-entry ${m.role}`}>
-                    <div className="turn-speaker">
-                      {m.role === "coach" ? "教练" : "你的思考"}
-                    </div>
-                    <div className="turn-body">{m.content}</div>
-                  </article>
+                </>
+              ) : (
+                <div className="muted-text">
+                  为防止剧透，完成作答后才会显示本题答案与深度解析。
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

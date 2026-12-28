@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import * as schema from "./schema";
 import { runMigrations } from "./migrate";
-import { seedPhenomena } from "./seed";
+import { seedQuestions } from "./seed";
 
 export type AppDatabase = BetterSQLite3Database<typeof schema>;
 
@@ -34,7 +34,7 @@ export function getDb(customPath?: string): AppDatabase {
   runMigrations(sqlite);
 
   const db = drizzle(sqlite, { schema });
-  seedPhenomena(db);
+  seedQuestions(db);
 
   cachedSqlite = sqlite;
   cachedDb = db;
@@ -48,7 +48,7 @@ export function createTestDb(): { db: AppDatabase; sqlite: Database.Database } {
   sqlite.pragma("foreign_keys = ON");
   runMigrations(sqlite);
   const db = drizzle(sqlite, { schema });
-  seedPhenomena(db);
+  seedQuestions(db);
   return { db, sqlite };
 }
 

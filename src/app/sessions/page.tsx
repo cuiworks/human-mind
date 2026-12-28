@@ -2,19 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getStageDef } from "@/lib/coach/stages";
+import type { QuizMode, QuizSessionSummaryDTO } from "@/lib/types";
 
-interface SessionRow {
-  id: string;
-  stage: number;
-  status: string;
-  startedAt: number;
-  updatedAt: number;
-  completedAt: number | null;
-  phenomenonTitle: string;
-  domainLabel: string;
-  avgScore: number | null;
-}
+const MODE_LABELS: Record<QuizMode, string> = {
+  explore: "跨学科盲盒",
+  discipline: "学科深潜",
+  review_wrong: "错题重练",
+  review_saved: "收藏复习",
+};
 
 function fmtDate(ts: number): string {
   const d = new Date(ts);
@@ -26,12 +21,12 @@ function fmtDate(ts: number): string {
 }
 
 export default function SessionsPage() {
-  const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [sessions, setSessions] = useState<QuizSessionSummaryDTO[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = () => {
     setLoading(true);
-    fetch("/api/sessions", { cache: "no-store" })
+    fetch("/api/quizzes", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setSessions(d.sessions ?? []))
       .finally(() => setLoading(false));
@@ -42,8 +37,8 @@ export default function SessionsPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("确定删除这次训练记录及其相关评估与任务？")) return;
-    await fetch(`/api/sessions/${id}`, { method: "DELETE" });
+    if (!confirm("确定删除这次探索记录？（已解锁的概念本记录会保留）")) return;
+    await fetch(`/api/quizzes/${id}`, { method: "DELETE" });
     load();
   };
 
@@ -51,13 +46,13 @@ export default function SessionsPage() {
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <h1 className="page-title">历史训练与复盘</h1>
+          <h1 className="page-title">探索历史记录</h1>
           <p className="page-desc">
-            查看所有已完成的复盘报告与导出记录，或继续中途暂停的训练。
+            回看每一轮选择题探索的知识复盘与导出笔记，或继续尚未答完的测验。
           </p>
         </div>
         <Link href="/" className="btn btn-primary btn-sm">
-          新建训练
+          新建探索
         </Link>
       </div>
 
@@ -65,44 +60,64 @@ export default function SessionsPage() {
         <p className="muted-text">加载中…</p>
       ) : sessions.length === 0 ? (
         <div className="panel">
-          <p style={{ margin: "0 0 12px" }}>还没有任何训练记录。</p>
+          <p style={{ margin: "0 0 12px" }}>还没有任何探索记录。</p>
           <Link href="/" className="btn btn-primary btn-sm">
-            去抽取第一个陌生现象
+            前往探索台开启首轮选择题
           </Link>
         </div>
       ) : (
         <table className="data-table">
           <thead>
             <tr>
-              <th>现象</th>
-              <th>领域</th>
+              <th>模式</th>
+              <th>涉及学科</th>
               <th>进度</th>
-              <th>均分</th>
-              <th>更新时间</th>
+              <th>正确率</th>
+              <th>时间</th>
               <th>操作</th>
             </tr>
           </thead>
           <tbody>
             {sessions.map((s) => {
-              const stageDef = getStageDef(s.stage);
               const done = s.status === "completed";
               return (
                 <tr key={s.id}>
-                  <td style={{ fontWeight: 500 }}>{s.phenomenonTitle}</td>
                   <td>
-                    <span className="tag">{s.domainLabel}</span>
+                    <span className="tag">{MODE_LABELS[s.mode] ?? s.mode}</span>
+                  </td>
+                  <td>
+                    <div style={{ fontWeight: 500 }}>
+                      {s.disciplineLabels.slice(0, 3).join(" · ")}
+                      {s.disciplineLabels.length > 3
+                        ? ` 等 ${s.disciplineLabels.length} 科`
+                        : ""}
+                    </div>
+                    {s.previewConcepts.length > 0 && (
+                      <div className="muted-text" style={{ fontSize: 12 }}>
+                        {s.previewConcepts.join(" / ")}
+                      </div>
+                    )}
                   </td>
                   <td>
                     {done ? (
-                      <span className="tag tag-confirm">已完成</span>
+                      <span className="tag tag-confirm">
+                        已完成（{s.totalQuestions} 题）
+                      </span>
                     ) : (
                       <span className="tag">
-                        第 {s.stage} 阶段 · {stageDef.shortName}
-                        {s.status === "paused" ? "（暂停）" : ""}
+                        已答 {s.answeredCount} / {s.totalQuestions}
                       </span>
                     )}
                   </td>
-                  <td>{s.avgScore !== null ? `${s.avgScore} / 10` : "—"}</td>
+                  <td>
+                    {s.accuracy !== null ? (
+                      <strong>
+                        {s.correctCount}/{s.answeredCount}（{s.accuracy}%）
+                      </strong>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td className="muted-text">{fmtDate(s.updatedAt)}</td>
                   <td>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -115,14 +130,14 @@ export default function SessionsPage() {
                         </Link>
                       ) : (
                         <Link
-                          href={`/train/${s.id}`}
+                          href={`/quiz/${s.id}`}
                           className="btn btn-primary btn-sm"
                         >
-                          继续训练
+                          继续作答
                         </Link>
                       )}
                       <a
-                        href={`/api/sessions/${s.id}/export`}
+                        href={`/api/quizzes/${s.id}/export`}
                         className="btn btn-ghost btn-sm"
                       >
                         导出 MD

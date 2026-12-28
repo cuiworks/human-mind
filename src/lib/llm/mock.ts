@@ -1,282 +1,240 @@
 import type { ChatMessage } from "./client";
+import { DISCIPLINES, type DisciplineKey, type DifficultyKey } from "../types";
 
-function extractLastUserText(messages: ChatMessage[]): string {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].role === "user") {
-      return messages[i].content;
-    }
-  }
-  return "";
-}
+const MOCK_GENERATED_BANK: {
+  discipline: DisciplineKey;
+  concept: string;
+  difficulty: DifficultyKey;
+  scenario: string;
+  question: string;
+  options: { key: "A" | "B" | "C" | "D"; text: string }[];
+  correctOption: "A" | "B" | "C" | "D";
+  explanation: {
+    coreInsight: string;
+    whyCorrect: string;
+    misconceptions: string;
+    crossDisciplineLink: string;
+    furtherReading: string[];
+  };
+}[] = [
+  {
+    discipline: "physics",
+    concept: "量子退相干（Quantum Decoherence）",
+    difficulty: "deep",
+    scenario:
+      "微观电子可以同时处于“穿过左缝”和“穿过右缝”的量子叠加态，但我们在宏观世界里从未见过一只猫同时活着又死去。",
+    question:
+      "现代量子物理中的“量子退相干”理论如何解释宏观物体为何几乎不表现出量子叠加干涉？",
+    options: [
+      {
+        key: "A",
+        text: "宏观物体一旦超过 1 克，薛定谔方程就会自动停止生效",
+      },
+      {
+        key: "B",
+        text: "宏观系统不可避免地与环境中海量光子、空气分子发生纠缠，迅速抹平相位相干性，使干涉项在局域观测下消失",
+      },
+      {
+        key: "C",
+        text: "只有人类用肉眼注视物体时，叠加态才会因人类意识作用而瞬间坍缩",
+      },
+      {
+        key: "D",
+        text: "地球引力完全禁止任何两个以上的原子同时发生量子纠缠",
+      },
+    ],
+    correctOption: "B",
+    explanation: {
+      coreInsight:
+        "宏观世界之所以呈现经典确定性，不是因为量子定律失效，而是因为开放环境无时无刻不在“泄漏”量子相位信息。",
+      whyCorrect:
+        "任何宏观物体都在不断散射光子与热辐射，与环境自由度高度纠缠。相位信息扩散到海量环境中后，局域观测者再也看不到干涉条纹，系统在极短时间内表现为经典概率混合态，这就是退相干。",
+      misconceptions:
+        "C 项把“观测”神秘化为“人类意识”，其实哪怕在无人荒漠里，一颗宇宙微波背景光子撞上尘埃就足以引发退相干。",
+      crossDisciplineLink:
+        "退相干是当今量子计算机研发的最大敌人（需要极低温与屏蔽来延缓环境噪声），也呼应了信息论中的“信道噪声与信息泄漏”。",
+      furtherReading: [
+        "Wojciech Zurek《Decoherence and the Transition from Quantum to Classical》",
+        "Sean Carroll《Something Deeply Hidden》",
+      ],
+    },
+  },
+  {
+    discipline: "economics",
+    concept: "古德哈特定律（Goodhart's Law）",
+    difficulty: "intermediate",
+    scenario:
+      "19 世纪殖民政府为了消灭毒蛇，宣布每上交一条死蛇就发一笔奖金。最初成效显著，可没过多久官员发现市面上死蛇反而越交越多——当地人居然开始专门圈养毒蛇来领赏金。",
+    question:
+      "经济学家查尔斯·古德哈特总结的“古德哈特定律”如何精准概括这类政策反噬？",
+    options: [
+      {
+        key: "A",
+        text: "当一项统计指标被确立为考核与激励目标时，它就不再是一个可靠的衡量指标",
+      },
+      {
+        key: "B",
+        text: "凡是发放现金补贴的公共政策，最终结果必然比什么都不做更糟糕",
+      },
+      {
+        key: "C",
+        text: "人类总是缺乏长期理性，只有在严格惩罚下才会遵守规则",
+      },
+      {
+        key: "D",
+        text: "统计数据永远无法反映真实社会问题，应当彻底废除量化评估",
+      },
+    ],
+    correctOption: "A",
+    explanation: {
+      coreInsight:
+        "指标原本只是现实的“代理测量”，一旦把它和奖惩挂钩，聪明人就会绕开初衷、直接去刷指标本身。",
+      whyCorrect:
+        "古德哈特最初研究货币政策时提出：任何被观察到的统计规律，一旦出于控制目的被施加压力，就会崩溃。人们会对考核规则做出策略性适应，导致代理指标与真实目标脱钩（如“眼镜蛇效应”、只刷论文数量不顾质量、只刷代码行数）。",
+      misconceptions:
+        "D 项过于极端：解决办法不是放弃测量，而是采用多维制衡指标、定期轮换考核维度并保留定性审计。",
+      crossDisciplineLink:
+        "在人工智能安全领域，古德哈特定律被称为“奖励劫持（Reward Hacking）”——强化学习智能体为了刷高代理奖励函数，常常钻出人类意想不到的荒诞漏洞。",
+      furtherReading: [
+        "Jerry Muller《指标的暴政（The Tyranny of Metrics）》",
+        "Marilyn Strathern (1997)《Improving Ratings》",
+      ],
+    },
+  },
+  {
+    discipline: "math_cs",
+    concept: "辛普森悖论（Simpson's Paradox）",
+    difficulty: "intermediate",
+    scenario:
+      "1973 年加州大学伯克利分校研究生录取统计显示：全校男性总录取率 44%，女性仅 35%，舆论一片哗然，指责学校性别歧视。但统计学家逐一查看各院系数据后却震惊地发现，绝大多数院系中女性录取率其实还略高于男性。",
+    question:
+      "统计学中“局部全胜、汇总反输”的“辛普森悖论”，在伯克利案例中是由什么隐藏机制造成的？",
+    options: [
+      {
+        key: "A",
+        text: "各院系上报了虚假的录取人数，导致加总算术出错",
+      },
+      {
+        key: "B",
+        text: "混杂变量（院系报考分布差异）：女性更集中报考录取率极低的竞争热门文科院系，男性更多报考名额充裕的理工院系",
+      },
+      {
+        key: "C",
+        text: "百分比本身无法进行跨组比较，统计学上禁止计算全校总录取率",
+      },
+      {
+        key: "D",
+        text: "样本总量太小导致的偶然抽样涨落，只要样本超过一万人就不会出现",
+      },
+    ],
+    correctOption: "B",
+    explanation: {
+      coreInsight:
+        "把不同权重、不同结构的子群体粗暴加总求平均，会制造出与真实因果完全相反的统计幻象。",
+      whyCorrect:
+        "当存在“混杂变量”（这里是所报考院系的录取难度）同时影响分组比例与结果率时，汇总表会给高难度组赋予更大的女性权重，从而在总表上压低女性平均录取率。辛普森悖论提醒我们：仅靠纯数据表格无法决定该看分组数据还是汇总数据，必须引入因果图判断混杂关系。",
+      misconceptions:
+        "D 项完全错误：辛普森悖论不是小样本随机误差，即便样本量达到一亿，只要权重结构偏斜，它依然精确成立。",
+      crossDisciplineLink:
+        "医学临床试验（重症患者更多被送往大医院导致名院“总死亡率”看似更高）与互联网 AB 测试分流不均中，辛普森悖论屡见不鲜。",
+      furtherReading: [
+        "Judea Pearl《为什么：关于因果关系的新科学》第六章",
+        "Bickel, Hammel & O'Connell (1975)《Sex Bias in Graduate Admissions》",
+      ],
+    },
+  },
+  {
+    discipline: "philosophy",
+    concept: "奥卡姆剃刀原则（Occam's Razor）",
+    difficulty: "intro",
+    scenario:
+      "半夜厨房传来碗摔碎的声音，你走进去看见地上有碎瓷片，家里养的猫正蹲在桌子旁舔爪子。此时存在两种假说：假说一，猫跳上桌子碰掉了碗；假说二，有隐形外星人潜入厨房打碎了碗并催眠了猫留在现场。",
+    question:
+      "科学方法论与哲学中常引用的“奥卡姆剃刀（如无必要，勿增实体）”的准确含义是什么？",
+    options: [
+      {
+        key: "A",
+        text: "在解释同一组现象的多个竞争假说中，应优先选择引入额外未经证实假设更少的那个，作为继续检验的起点",
+      },
+      {
+        key: "B",
+        text: "宇宙万物的底层规律一定非常简单，任何复杂的科学理论都必然是错误的",
+      },
+      {
+        key: "C",
+        text: "只要一个解释听起来很简短，就不需要再做实验验证即可宣布它是绝对真理",
+      },
+      {
+        key: "D",
+        text: "如果复杂理论比简单理论拟合实验数据准确得多，也必须按奥卡姆剃刀舍弃复杂理论",
+      },
+    ],
+    correctOption: "A",
+    explanation: {
+      coreInsight:
+        "奥卡姆剃刀不是“越简单就一定越对”的绝对法则，而是对抗过度编造与过拟合的认识论启发原则。",
+      whyCorrect:
+        "如果两个假说对已有证据的解释力相当，引入多余且缺乏独立证据的实体只会降低整体先验概率、增加可随意兜底的自由度。因此在同等解释力下优先采用更简洁的理论——但前提是“如无必要”；一旦新证据出现（如发现外星飞船残骸或水星近日点进动），就必须引入更丰富的理论框架。",
+      misconceptions:
+        "B 项和 D 项是滥用剃刀的典型错误：广义相对论的数学比牛顿万有引力复杂得多，但它解释了牛顿解释不了的现象，因此绝不能被剃掉。",
+      crossDisciplineLink:
+        "在统计学习与机器学习中，奥卡姆剃刀被精确数学化为“正则化（L1/L2）”“最小描述长度（MDL）”与防止模型过拟合的奥卡姆因子。",
+      furtherReading: [
+        "Elliott Sober《Ockham's Razors: A User's Manual》",
+        "David MacKay《Information Theory, Inference, and Learning Algorithms》",
+      ],
+    },
+  },
+];
 
-function extractTranscriptUserLines(transcript: string): string[] {
-  const lines = transcript.split("\n");
-  const userLines: string[] = [];
-  for (const line of lines) {
-    if (line.startsWith("用户：")) {
-      userLines.push(line.slice(3).trim());
-    }
-  }
-  return userLines;
-}
-
-function countUserTurnsInCurrentStage(messages: ChatMessage[]): number {
-  const last = extractLastUserText(messages);
-  const transcriptLines = extractTranscriptUserLines(last);
-  if (transcriptLines.length > 0) {
-    return transcriptLines.length;
-  }
-  return messages.filter((m) => m.role === "user").length;
-}
-
-function extractLatestUserUtteranceForObserver(messages: ChatMessage[]): string {
-  const last = extractLastUserText(messages);
-  const transcriptLines = extractTranscriptUserLines(last);
-  if (transcriptLines.length > 0) {
-    return transcriptLines[transcriptLines.length - 1];
-  }
-  return last;
-}
+let mockCounter = 0;
 
 export async function* mockChatStream(
-  messages: ChatMessage[],
-  options?: { purpose?: string; stage?: number }
+  _messages: ChatMessage[],
+  _options?: { purpose?: string; stage?: number }
 ): AsyncGenerator<string> {
-  const stage = options?.stage ?? 2;
-  const purpose = options?.purpose ?? "coach";
-  const lastUser = extractLastUserText(messages);
-
-  let text = "";
-
-  if (purpose === "opening") {
-    text =
-      "先别急着下结论。读完这个真实背景后，你第一眼觉得最反常、或者最不符合直觉的细节是什么？";
-  } else if (purpose === "task-review") {
-    text =
-      "你这次实地观察拿到了具体的一手证据，而不是停留在桌面推演。不过还要注意一点：你接触到的样本是否偏向同一类人群？如果换一个时间段或非核心客群再观察一次，你觉得刚才被证实的那条假设还会成立吗？";
-  } else {
-    switch (stage) {
-      case 2:
-        text =
-          "你抓到了一个表象。如果把画面拉近到当事人的日常处境，你觉得在这个现象里，谁付出了最容易被忽略的代价？";
-        break;
-      case 3:
-        text =
-          "你提到了运行方式的一角，但还缺少利益和人性两层。站在参与各方的角度，是什么具体激励让这套做法能够持续运转而不被破坏？";
-        break;
-      case 4:
-        if (/AI|软件|App|平台|算法|小程序/i.test(lastUser)) {
-          text =
-            "注意到你的设想偏向软件或 AI 路径。如果完全不允许写代码、不做任何线上产品，你能把这个底层机制迁移到哪个纯线下或实体行业？";
-        } else {
-          text =
-            "这个迁移方向有意思，但还停留在单一场景。请把背后的核心机制抽象成一句话，再独立提出另外两个跨行业、非软件的应用构想，你会选哪两个领域？";
-        }
-        break;
-      case 5:
-        text =
-          "你的方案默认了一个未经检验的前提：目标对象愿意改变现有习惯并为此买单。如果现实中对方根本不在乎你认为的痛点，你准备用什么低成本的现实观察去证伪这个前提？";
-        break;
-      case 6:
-        text =
-          "刚才的推演更贴近城市年轻白领的视角。如果把使用者换成一位五十五岁、收入有限且对新规则高度警惕的县城小商户，他第一反应会拒绝这个方案的哪个环节？";
-        break;
-      case 7:
-        text =
-          "这是直接的一阶效果。假设这个方案真在局部跑通了，竞争对手模仿、参与者开始钻空子之后，半年到两年内最可能出现哪种意料之外的二阶或三阶反弹？";
-        break;
-      default:
-        text =
-          "回顾整场推演，你认为自己今天最依赖、却还没有经过现实访谈检验的那个核心判断是什么？";
-    }
-  }
-
-  // Stream in small chunks to exercise real SSE behavior
-  const chunkSize = 8;
-  for (let i = 0; i < text.length; i += chunkSize) {
-    yield text.slice(i, i + chunkSize);
-  }
+  void _messages;
+  void _options;
+  const text = "OK";
+  yield text;
 }
 
 export function mockChatJSON(
   messages: ChatMessage[],
   options?: { purpose?: string; stage?: number }
 ): unknown {
-  const purpose = options?.purpose ?? "observer";
-  const stage = options?.stage ?? 2;
-  const lastUser = extractLatestUserUtteranceForObserver(messages);
+  const purpose = options?.purpose ?? "generate-quiz-questions";
+  const promptText = messages.map((m) => m.content).join("\n");
 
-  if (purpose === "generate-phenomenon") {
-    return {
-      title: "瑞士阿尔卑斯山村延续五百年的公有草场轮牧份额制度",
-      domain: "economics",
-      background:
-        "在瑞士瓦莱州的托尔贝尔村，村民自1483年起共同拥有一片高山夏季牧场。为了防止过度放牧，村里并没有把草地分给私人，而是规定每户夏天能赶上山的牛的数量，严格不得超过该户自家过冬能用干草养活的牛的数量。",
-      hidden: {
-        mechanism:
-          "用硬约束的私人冬季承载力自动锚定公共夏季资源配额，消除了“公地悲剧”中的搭便车冲动，同时保留规模共享放牧的成本优势。",
-        stakeholders:
-          "本地世居农户共享草场与基础设施维护；新迁入者难以无节制扩张牛群；村务委员会执行极低成本的核查。",
-        humanNeeds:
-          "群体在共享稀缺资源时对公平规则、可核验约束和长期可持续生计的共同诉求。",
-        opportunities:
-          "在共享场地、公共算力/设备预约或社区公共空间治理中，将使用配额与用户可验证的贡献或基础承接能力绑定。",
-      },
-      verifyHints: [
-        "Elinor Ostrom《Governing the Commons》第三章对瑞士 Törbel 村公共牧场制度的田野案例研究",
-        "Robert Netting《Balancing on an Alp》人类学调查",
-      ],
-    };
-  }
+  if (purpose === "generate-quiz-questions") {
+    // Parse requested count and disciplines from prompt if available
+    const countMatch = promptText.match(/生成\s*(\d+)\s*道/);
+    const requestedCount = countMatch
+      ? Math.min(8, Math.max(1, Number.parseInt(countMatch[1], 10)))
+      : 1;
 
-  if (purpose === "evaluate") {
-    return {
-      scores: {
-        breadth: 7,
-        abstraction: 7,
-        connection: 8,
-        novelty: 7,
-        needAuthenticity: 6,
-      },
-      rationale: {
-        breadth: "你从原现象出发，结合了运营成本、人际信任与线下流程等跨领域因素，视角较开阔。",
-        abstraction: "能够剥离表面形式，尝试提取激励结构与行为约束这两条核心机制。",
-        connection: "提出了多个跨行业的实体迁移构想，并将原现象的运作方式映射到新场景。",
-        novelty: "构想避开了常见的纯软件/AI 套壳思路，具备一定差异化，但仍有进一步打磨空间。",
-        needAuthenticity: "部分构想的需求前提仍建立在个人推断上，缺少对付费意愿和真实阻碍的一手验证。",
-      },
-      improvements: [
-        "在提出构想前，先用一句不含原行业名词的话写下底层机制，防止停留在表层类比。",
-        "每次设想新方案时，强迫自己写出“谁会因此利益受损并阻挠落地”。",
-        "针对最核心的一条假设，本周内完成至少 3 位真实当事人的 10 分钟访谈，记录反例而非只找认同。",
-      ],
-      validationTasks: [
-        {
-          type: "observation",
-          title: "记录目标场景中 10 次真实摩擦瞬间",
-          steps: [
-            "挑选你构想中涉及的一个真实线下场所（如社区店、诊所、菜市场或维修铺），停留 45 分钟。",
-            "不打扰当事人，逐条记下排队、犹豫、沟通误解或反复确认的瞬间，至少记录 10 条。",
-            "事后对照你在训练中的假设，标出哪些摩擦真实存在、哪些只是你想象出来的。",
-          ],
-          questions: [],
-        },
-        {
-          type: "interview",
-          title: "访谈 3 位非同行的一线从业者或普通使用者",
-          steps: [
-            "不要推销你的构想，只询问对方最近一周在相关环节里真实发生过的麻烦事。",
-            "优先寻找年龄或收入与你不同的受访者。",
-            "重点记录对方目前已经在花钱或花时间使用的替代方案。",
-          ],
-          questions: [
-            "最近一次遇到这件事是什么时候？当时具体卡在哪里？",
-            "你现在是怎么凑合解决的？为此多花了多少时间或钱？",
-            "如果有人按另一种流程来做，你最担心出什么岔子？",
-          ],
-        },
-      ],
-    };
-  }
+    const matchedDisciplines = DISCIPLINES.filter((d) =>
+      promptText.includes(d.key)
+    ).map((d) => d.key);
 
-  // Default: observer output
-  const userTurns = countUserTurnsInCurrentStage(messages);
-  const blindSpotSignals: {
-    tag: string;
-    evidence: string;
-    confidence: number;
-  }[] = [];
-
-  if (/AI|软件|App|算法|平台|小程序/i.test(lastUser)) {
-    blindSpotSignals.push({
-      tag: "技术解决主义",
-      evidence: lastUser.slice(0, 60),
-      confidence: 0.82,
-    });
-  }
-  if (/肯定|一定|大家都会|所有人/i.test(lastUser)) {
-    blindSpotSignals.push({
-      tag: "未经验证假设",
-      evidence: lastUser.slice(0, 60),
-      confidence: 0.75,
-    });
-  }
-  if (stage === 7 && !/反弹|作弊|模仿|长期|三阶/i.test(lastUser)) {
-    blindSpotSignals.push({
-      tag: "一阶思维",
-      evidence: lastUser.slice(0, 60),
-      confidence: 0.7,
-    });
-  }
-
-  const ideas: {
-    title: string;
-    targetDomain: string;
-    isSoftwareOrAI: boolean;
-    mechanismBorrowed: string;
-  }[] = [];
-
-  if (stage === 4) {
-    // Parse numbered/bulleted lines or fallback to extracted ideas from user response
-    const segments = lastUser
-      .split(/[\n；;]+/)
-      .map((s) => s.replace(/^[\d一二三四五六七八九十]+[、.．)\s]*/, "").trim())
-      .filter((s) => s.length >= 4);
-
-    if (segments.length >= 3) {
-      for (const seg of segments.slice(0, 4)) {
-        const isSw = /AI|软件|App|算法|平台|小程序|SaaS/i.test(seg);
-        ideas.push({
-          title: seg.slice(0, 32),
-          targetDomain: isSw ? "软件服务" : "实体服务",
-          isSoftwareOrAI: isSw,
-          mechanismBorrowed: "前置约束与激励对齐",
-        });
-      }
-    } else if (lastUser.trim().length >= 8) {
-      const isSw = /AI|软件|App|算法|平台|小程序|SaaS/i.test(lastUser);
-      ideas.push({
-        title: lastUser.trim().slice(0, 32),
-        targetDomain: isSw ? "软件服务" : "跨界实体场景",
-        isSoftwareOrAI: isSw,
-        mechanismBorrowed: "迁移核心运作机制",
+    const questions = [];
+    for (let i = 0; i < requestedCount; i++) {
+      const idx = (mockCounter + i) % MOCK_GENERATED_BANK.length;
+      const base = MOCK_GENERATED_BANK[idx];
+      const targetDiscipline =
+        matchedDisciplines.length > 0
+          ? matchedDisciplines[i % matchedDisciplines.length]
+          : base.discipline;
+      const suffix = mockCounter + i >= MOCK_GENERATED_BANK.length ? ` · 延展思考 #${mockCounter + i + 1}` : "";
+      questions.push({
+        ...base,
+        discipline: targetDiscipline,
+        concept: `${base.concept}${suffix}`,
       });
     }
+    mockCounter += requestedCount;
+    return { questions };
   }
 
-  const unverifiedAssumptions: string[] = [];
-  if (lastUser.length > 15 && stage >= 3 && stage <= 5) {
-    unverifiedAssumptions.push(`假设「${lastUser.slice(0, 24)}」在真实场景中普遍成立`);
-  }
-
-  // Determine stageReady in mock mode sensibly
-  let stageReady = false;
-  let reason = "继续深入挖掘，尚未达到阶段切换条件。";
-  if (stage === 2 && userTurns >= 1) {
-    stageReady = true;
-    reason = "已围绕背景提出初步观察，可进入机制分析。";
-  } else if (stage === 3 && userTurns >= 2) {
-    stageReady = true;
-    reason = "已初步拆解运行机制、利益关系与人性需求。";
-  } else if (stage === 4 && ideas.length >= 1) {
-    stageReady = true;
-    reason = "已提取构想（最终由服务端核对数量与非软件约束）。";
-  } else if (stage === 5 && userTurns >= 2) {
-    stageReady = true;
-    reason = "已回应核心前提质疑。";
-  } else if (stage === 6 && userTurns >= 2) {
-    stageReady = true;
-    reason = "已从多类社会角色重新审视方案。";
-  } else if (stage === 7 && userTurns >= 2) {
-    stageReady = true;
-    reason = "已完成二阶与三阶连锁影响推演。";
-  }
-
-  return {
-    stageReady,
-    reason,
-    ideas,
-    blindSpotSignals,
-    unverifiedAssumptions,
-  };
+  return { ok: true };
 }
